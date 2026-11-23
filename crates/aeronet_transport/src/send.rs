@@ -358,7 +358,13 @@ pub fn flush_on(
         .collect::<Vec<_>>();
 
     let mut sent_packet_yet = false;
+    let control_due = transport.idle_keepalive.is_none_or(|interval| {
+        transport.ack_pending || now.saturating_duration_since(transport.last_flush) >= interval
+    });
     iter::from_fn(move || {
+        if frag_paths.iter().all(Option::is_none) && (sent_packet_yet || !control_due) {
+            return None;
+        }
         // this iteration, we want to build up one full packet
 
         // make a buffer for the packet
@@ -411,7 +417,7 @@ pub fn flush_on(
             }
         }
 
-        let should_send = !packet_frags.is_empty() || !sent_packet_yet;
+        let should_send = !packet_frags.is_empty() || (!sent_packet_yet && control_due);
         if !should_send {
             return None;
         }
@@ -421,14 +427,20 @@ pub fn flush_on(
             packet_seq.0.0,
             packet_frags.len()
         );
-        transport.record_flushed_packet(
-            packet_seq,
-            FlushedPacket {
-                flushed_at: now,
-                frags: packet_frags.into_boxed_slice(),
-            },
-        );
-        transport.packet_loss.record(packet_seq, now);
+        if !packet_frags.is_empty() || transport.idle_keepalive.is_none() {
+            // Header-only packets are not ACK-eliciting in event-driven mode.
+            // Tracking them as lost would corrupt both loss and RTT estimates.
+            transport.record_flushed_packet(
+                packet_seq,
+                FlushedPacket {
+                    flushed_at: now,
+                    frags: packet_frags.into_boxed_slice(),
+                },
+            );
+            transport.packet_loss.record(packet_seq, now);
+        }
+        transport.ack_pending = false;
+        transport.last_flush = now;
 
         transport.send.next_packet_seq += PacketSeq::new(1);
         sent_packet_yet = true;

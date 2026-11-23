@@ -448,6 +448,9 @@ fn recv_packet(
     // An ACK retires every reliable fragment in this packet on the sender.
     // Only acknowledge after all fragments have been accepted or deduplicated.
     transport.peer_acks.ack(header.seq);
+    // ACK a fully accepted data packet, including duplicate retransmissions.
+    // ACK-only packets must not start an endless ACK-of-ACK exchange.
+    transport.ack_pending |= frags_recv.0 > 0;
     for seq in header.acks.seqs() {
         transport.packet_loss.ack(seq);
     }

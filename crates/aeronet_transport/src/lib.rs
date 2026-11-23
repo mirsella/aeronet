@@ -124,6 +124,10 @@ pub struct Transport {
     packet_loss: PacketLossHistory,
     stats: MessageStats,
     peer_acks: Acknowledge,
+    ack_pending: bool,
+    idle_keepalive: Option<Duration>,
+    #[typesize(with = crate::size::of_instant)]
+    last_flush: Instant,
     rtt: RttEstimator,
     /// Interface to the receiving half of this transport.
     ///
@@ -285,6 +289,9 @@ impl Transport {
             packet_loss: PacketLossHistory::new(now),
             stats: MessageStats::default(),
             peer_acks: Acknowledge::default(),
+            ack_pending: false,
+            idle_keepalive: None,
+            last_flush: now,
             rtt: RttEstimator::default(),
             recv: TransportRecv::new(recv_lanes),
             send: TransportSend::new(max_frag_len, send_lanes),
@@ -298,6 +305,21 @@ impl Transport {
             msgs_sent: self.send.msgs_sent,
             ..self.stats
         }
+    }
+
+    /// Opt into event-driven idle sending after application admission.
+    ///
+    /// Data, retransmissions, and acknowledgements of received data still flush
+    /// immediately. Header-only packets do not elicit acknowledgements. Idle
+    /// keepalives preserve incoming-traffic liveness; `None` retains the
+    /// historical once-per-flush heartbeat. This does not change packet
+    /// encoding.
+    ///
+    /// # Panics
+    /// Panics for a zero keepalive interval.
+    pub fn set_idle_keepalive(&mut self, interval: Option<Duration>) {
+        assert!(interval.is_none_or(|interval| !interval.is_zero()));
+        self.idle_keepalive = interval;
     }
 
     /// Gets access to the RTT estimator, allowing you to read the current RTT
