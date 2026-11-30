@@ -36,6 +36,7 @@ pub async fn start(
     config: ServerConfig,
     tx_next: oneshot::Sender<ToOpen>,
 ) -> Result<Never, CloseReason> {
+    let tcp_nodelay = config.tcp_nodelay;
     let tls_acceptor = config.tls.map(TlsAcceptor::from);
     let listener = TcpListener::bind(config.bind_address)
         .await
@@ -70,6 +71,10 @@ pub async fn start(
             let tls_acceptor = tls_acceptor.clone();
             let handshake_handler = config.handshake_handler.clone();
             async move {
+                if let Err(err) = configure_accepted_socket(&stream, tcp_nodelay) {
+                    debug!("Failed to configure accepted socket: {err:?}");
+                    return;
+                }
                 if let Err(err) = accept_session(
                     stream,
                     peer_addr,
@@ -85,6 +90,13 @@ pub async fn start(
             }
         });
     }
+}
+
+fn configure_accepted_socket(stream: &TcpStream, tcp_nodelay: bool) -> Result<(), ServerError> {
+    if tcp_nodelay {
+        stream.set_nodelay(true).map_err(ServerError::SetNoDelay)?;
+    }
+    Ok(())
 }
 
 async fn accept_session(
@@ -250,6 +262,27 @@ mod tests {
         super::*,
         tokio::io::{AsyncReadExt, AsyncWriteExt},
     };
+
+    #[test]
+    fn accepted_socket_enables_tcp_nodelay_when_configured() {
+        tokio::runtime::Runtime::new().unwrap().block_on(async {
+            let config = ServerConfig::builder()
+                .with_bind_address((std::net::Ipv4Addr::LOCALHOST, 0).into())
+                .with_no_encryption();
+            let listener = TcpListener::bind(config.bind_address).await.unwrap();
+            let _peer = TcpStream::connect(listener.local_addr().unwrap())
+                .await
+                .unwrap();
+            let (socket, _) = listener.accept().await.unwrap();
+            socket.set_nodelay(false).unwrap();
+            configure_accepted_socket(&socket, config.tcp_nodelay).unwrap();
+            assert!(!socket.nodelay().unwrap());
+
+            let config = config.with_tcp_nodelay();
+            configure_accepted_socket(&socket, config.tcp_nodelay).unwrap();
+            assert!(socket.nodelay().unwrap());
+        });
+    }
 
     #[test]
     fn pending_upgrade_closes_with_frontend_or_deadline() {

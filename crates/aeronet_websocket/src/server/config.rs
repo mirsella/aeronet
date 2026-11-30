@@ -119,6 +119,7 @@ pub struct ServerConfig {
     pub(crate) tls: Option<Arc<rustls::ServerConfig>>,
     pub(crate) socket: WebSocketConfig,
     pub(crate) handshake_handler: Option<HandshakeHandler>,
+    pub(crate) tcp_nodelay: bool,
 }
 
 impl ServerConfig {
@@ -210,11 +211,20 @@ impl ServerConfigBuilder<WantsTlsConfig> {
             tls,
             socket: WebSocketConfig::default(),
             handshake_handler: None,
+            tcp_nodelay: false,
         }
     }
 }
 
 impl ServerConfig {
+    /// Enables `TCP_NODELAY` on accepted sockets before the handshake.
+    pub fn with_tcp_nodelay(self) -> Self {
+        Self {
+            tcp_nodelay: true,
+            ..self
+        }
+    }
+
     /// Configures config to use the given socket configuration.
     pub fn with_socket_config(self, socket: WebSocketConfig) -> Self {
         Self { socket, ..self }

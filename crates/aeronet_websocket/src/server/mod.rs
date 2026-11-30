@@ -127,6 +127,9 @@ pub enum ServerError {
     /// Failed to accept a connection.
     #[display("failed to accept connection")]
     AcceptConnection(io::Error),
+    /// Failed to disable Nagle on an accepted socket.
+    #[display("failed to set TCP_NODELAY")]
+    SetNoDelay(io::Error),
     /// Failed to perform a TLS handshake over this connection.
     #[display("failed to perform TLS handshake")]
     TlsHandshake(io::Error),
