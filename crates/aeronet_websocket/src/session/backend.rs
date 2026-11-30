@@ -125,6 +125,12 @@ pub mod wasm {
             }
             .ok_or(SessionError::FrontendClosed)?;
 
+            // Browsers discard frames sent while the socket is closing and log a console
+            // error for each one. The close event reports the disconnect reason, so drop them
+            // silently here instead.
+            if socket.ready_state() != WebSocket::OPEN {
+                continue;
+            }
             socket
                 .send_with_u8_array(&packet)
                 .map_err(JsError::from)
