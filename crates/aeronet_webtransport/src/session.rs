@@ -47,11 +47,11 @@ impl Plugin for WebTransportSessionPlugin {
 
         #[cfg(not(target_family = "wasm"))]
         {
-            if wtransport::tls::rustls::crypto::ring::default_provider()
+            if wtransport::tls::rustls::crypto::aws_lc_rs::default_provider()
                 .install_default()
                 .is_ok()
             {
-                tracing::debug!("Installed default `ring` CryptoProvider");
+                tracing::debug!("Installed default `aws-lc-rs` CryptoProvider");
             } else {
                 tracing::debug!("CryptoProvider is already installed");
             }

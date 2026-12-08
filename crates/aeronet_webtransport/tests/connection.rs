@@ -33,7 +33,7 @@ const PONG: Bytes = Bytes::from_static(b"pong");
 fn connect() {
     const PORT: u16 = 30000;
 
-    _ = wtransport::tls::rustls::crypto::ring::default_provider().install_default();
+    _ = wtransport::tls::rustls::crypto::aws_lc_rs::default_provider().install_default();
     let identity = Identity::self_signed(["127.0.0.1", "::1", "localhost"]).unwrap();
     let cert_hash = identity.certificate_chain().as_slice()[0].hash();
     ping_pong(
@@ -65,7 +65,7 @@ fn open_twice() {
         panic!("server closed: {:?}", trigger.reason);
     }
 
-    _ = wtransport::tls::rustls::crypto::ring::default_provider().install_default();
+    _ = wtransport::tls::rustls::crypto::aws_lc_rs::default_provider().install_default();
     let identity = Identity::self_signed(["127.0.0.1", "::1", "localhost"]).unwrap();
 
     let mut app = App::new();

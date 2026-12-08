@@ -93,11 +93,11 @@ typesize = { version = "0.1.14", default-features = false }
 wasm-bindgen = { version = "0.2.101" }
 wasm-bindgen-futures = { version = "0.4.51" }
 web-sys = { version = "0.3.70" }
-wtransport = { version = "0.7.1" }
+wtransport = { version = "0.7.1", default-features = false, features = ["aws-lc-rs", "quinn"] }
 x509-cert = { version = "0.2.5" }
 xwt-core = { version = "0.10.0" }
 xwt-web = { version = "0.22.1" }
-xwt-wtransport = { version = "0.20.1" }
+xwt-wtransport = { version = "0.20.1", default-features = false, features = ["tokio"] }
 
 [workspace.lints.clippy]
 all = { level = "warn", priority = -1 }
